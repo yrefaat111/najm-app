@@ -1,11 +1,41 @@
-import { Capacitor } from '@capacitor/core';
-import { SpeechRecognition } from '@capacitor-community/speech-recognition';
-import { TextToSpeech } from '@capacitor-community/text-to-speech';
-import { TextRecognition } from '@capacitor-mlkit/text-recognition';
-import { Camera } from '@capacitor/camera';
 import { translate, LANGS } from './translator.js';
 
-const IS_NATIVE = Capacitor.isNativePlatform();
+/* =====================================================================
+   Capacitor plugin fail-safe loading.
+   Plugins are imported dynamically and every initialization is wrapped
+   in try/catch so the UI always renders immediately, even if a plugin
+   or permission is still pending/unavailable on Android WebView.
+   ===================================================================== */
+let Capacitor = null;
+let SpeechRecognition = null;
+let TextToSpeech = null;
+let TextRecognition = null;
+let Camera = null;
+let IS_NATIVE = false;
+
+async function loadCapacitorPlugins() {
+  try {
+    const mod = await import('@capacitor/core');
+    Capacitor = mod.Capacitor || mod.default || mod;
+    try { IS_NATIVE = Capacitor.isNativePlatform(); } catch (e) { console.warn(e); IS_NATIVE = false; }
+  } catch (e) { console.warn(e); }
+  try {
+    const mod = await import('@capacitor-community/speech-recognition');
+    SpeechRecognition = mod.SpeechRecognition || mod.default || mod;
+  } catch (e) { console.warn(e); }
+  try {
+    const mod = await import('@capacitor-community/text-to-speech');
+    TextToSpeech = mod.TextToSpeech || mod.default || mod;
+  } catch (e) { console.warn(e); }
+  try {
+    const mod = await import('@capacitor-mlkit/text-recognition');
+    TextRecognition = mod.TextRecognition || mod.default || mod;
+  } catch (e) { console.warn(e); }
+  try {
+    const mod = await import('@capacitor/camera');
+    Camera = mod.Camera || mod.default || mod;
+  } catch (e) { console.warn(e); }
+}
 
 /* =====================================================================
    UI strings (4 interface languages: ar, en, fr, ru)
@@ -405,7 +435,7 @@ async function startListening() {
   state.listening = true;
   renderMic();
   try {
-    if (IS_NATIVE) {
+    if (IS_NATIVE && SpeechRecognition) {
       const avail = await SpeechRecognition.available();
       if (avail.available) {
         await SpeechRecognition.requestPermissions();
@@ -473,7 +503,7 @@ async function stopListening() {
   state.listening = false;
   renderMic();
   try { if (recHandle) { recHandle.remove(); recHandle = null; } } catch {}
-  try { if (IS_NATIVE) await SpeechRecognition.stop(); } catch {}
+  try { if (IS_NATIVE && SpeechRecognition) await SpeechRecognition.stop(); } catch {}
   if (webRec) { webRec.onend = null; try { webRec.stop(); } catch {}; webRec = null; }
 }
 
@@ -482,7 +512,7 @@ async function speakText(text, langCode) {
   state.speaking = true;
   renderMic();
   try {
-    if (IS_NATIVE) {
+    if (IS_NATIVE && TextToSpeech) {
       await TextToSpeech.speak({ text, lang: SRC_LOCALE[langCode] || 'en-US', rate: 1.0 });
     } else {
       const u = new SpeechSynthesisUtterance(text);
@@ -592,7 +622,7 @@ function demoLines(W, H) {
 }
 
 async function detectText(mlkitPath, W, H) {
-  if (mlkitPath && IS_NATIVE) {
+  if (mlkitPath && IS_NATIVE && TextRecognition) {
     try {
       const result = await TextRecognition.processImage({ path: mlkitPath });
       const lines = extractLines(result);
@@ -648,6 +678,7 @@ async function processCapture(src, mlkitPath) {
 }
 
 async function captureFromNativeCamera() {
+  if (!Camera) { toast(t('cameraDenied')); return; }
   const photo = await Camera.takePhoto({ quality: 90, correctOrientation: true });
   const webPath = photo.webPath || photo.uri;
   const thumb = photo.thumbnail; // base64 data url (works on web & native)
@@ -781,7 +812,8 @@ function playShutterSound() {
    Initialization
    ===================================================================== */
 function init() {
-  $('#main-content').innerHTML = voiceScreenHTML() + lensScreenHTML();
+  $('#app-content').innerHTML = voiceScreenHTML() + lensScreenHTML();
+  loadCapacitorPlugins();
 
   // Nav
   $('#nav-voice').addEventListener('click', () => setNav('voice'));
@@ -818,7 +850,7 @@ function init() {
 
   // Lens: capture
   $('#gallery-btn').addEventListener('click', async () => {
-    if (IS_NATIVE) {
+    if (IS_NATIVE && Camera) {
       try {
         const res = await Camera.chooseFromGallery({ mediaType: 0 });
         const photo = res.results?.[0];

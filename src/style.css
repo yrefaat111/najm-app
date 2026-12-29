@@ -28,13 +28,12 @@ html[dir="rtl"] body {
   max-height: 100dvh;
 }
 
-.main-content {
+#app-content {
   flex: 1;
-  padding: 0;
-  box-sizing: border-box;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .screen {

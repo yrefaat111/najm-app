@@ -1,0 +1,20 @@
+{
+  "appId": "com.najm.translator",
+  "appName": "نچم",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#F8F9FA"
+  },
+  "plugins": {
+    "Camera": {
+      "permissions": ["camera", "photos"]
+    },
+    "SpeechRecognition": {
+      "language": "ar-SA",
+      "partialResults": true,
+      "popup": false
+    }
+  }
+}
